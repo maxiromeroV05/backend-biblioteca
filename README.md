@@ -2,6 +2,49 @@
 
 Backend académico de una biblioteca hecho con **varios microservicios Spring Boot**. Expone una API REST, guarda datos en PostgreSQL cloud (o H2 en local), valida JWT de **Firebase Authentication** (IDaaS), expone todo a través de un **API Manager propio** (`biblioteca-gateway`, puerto 8090) y publica eventos en **RabbitMQ** y **Kafka**. El frontend Angular se entrega en otro repositorio.
 
+## Inicio rápido (para quien clona el proyecto)
+
+Requisitos: **Docker Desktop** abierto (con al menos 5 GB de memoria; ver abajo) y **Git**. No hace falta Java, Maven ni Node: todo se compila dentro de Docker.
+
+```powershell
+# 1. Clonar los dos repos en la MISMA carpeta
+git clone https://github.com/maxiromeroV05/backend-biblioteca
+git clone https://github.com/Francisco-dev-code/front_proyecto_cloud
+
+# 2. Levantar todo (la primera vez tarda 15-30 min: descarga imágenes y compila)
+cd backend-biblioteca
+Set-ExecutionPolicy -Scope Process Bypass      # solo si PowerShell bloquea scripts
+.\levantar-todo.ps1                            # Linux/macOS: ./levantar-todo.sh
+```
+
+El script detecta el front, crea `.env` con claves aleatorias si no existe, compila las imágenes **de a una** y levanta todo en orden. Al final muestra:
+
+| Qué | Dónde |
+|---|---|
+| Aplicación | http://localhost:8088 y una URL pública `https://….trycloudflare.com` |
+| API Manager (gateway) | http://localhost:8090/gateway/health |
+| Kafka UI | http://localhost:8085 |
+| RabbitMQ | http://localhost:15672 (usuario y clave en `.env`) |
+
+**Iniciar sesión:** la app usa el proyecto Firebase del equipo (`bliblioteca-cloud`).
+- *Crear cuenta* en la pantalla de acceso → queda como **Invitado** (solo consulta).
+- Para ver todo como **Administrador** o **Trabajador**, pide la clave de `admin@biblioteca.cl` o `trabajador@biblioteca.cl` al equipo (las claves no están en el repositorio).
+- El login con **Google** en la URL pública requiere agregar ese dominio en Firebase (Authentication > Configuración > Dominios autorizados). En `localhost` funciona sin hacer nada.
+
+**Detener:** `.\detener-todo.ps1` (conserva los datos). **Volver a levantar:** `.\levantar-todo.ps1` (reutiliza lo compilado: 1-2 min).
+
+**PC con 8 GB de RAM:** cada contenedor tiene la memoria acotada, pero Docker necesita ~5 GB. En Windows crea `%USERPROFILE%\.wslconfig` con:
+
+```
+[wsl2]
+memory=5GB
+swap=4GB
+```
+
+y ejecuta `wsl --shutdown` antes de abrir Docker Desktop. Cierra otros programas pesados mientras compila.
+
+Detalle de la arquitectura, roles y cómo demostrar cada punto: [FIREBASE-Y-GATEWAY.md](FIREBASE-Y-GATEWAY.md).
+
 ## Qué hay en el proyecto
 
 | Módulo | Función | Puerto |
@@ -9,6 +52,7 @@ Backend académico de una biblioteca hecho con **varios microservicios Spring Bo
 | `biblioteca-api` | API de libros, autores, usuarios, préstamos, notificaciones y auditoría; productores/consumidores de mensajería | 8080 |
 | `biblioteca-admin-kafka` | Administración de tópicos, consumer groups, publicación de prueba y métricas | 8081 |
 | `biblioteca-admin-rabbit` | Administración de colas, exchanges y bindings | 8082 |
+| `biblioteca-gateway` | API Manager: entrada única, valida el JWT de Firebase, roles, enrutamiento, límite de peticiones | 8090 |
 | `biblioteca-common` | Entidades, DTOs, seguridad JWT/CORS y configuración compartida | — |
 
 Archivos de infraestructura:
@@ -18,7 +62,8 @@ Archivos de infraestructura:
 | `docker-compose.yml` | RabbitMQ: 2 nodos |
 | `docker-compose.kafka.yml` | Kafka: 3 ZooKeeper + 3 brokers |
 | `docker-compose.kafka-ui.yml` | Kafka-UI |
-| `docker-compose.backend.yml` | Los 3 microservicios Spring Boot |
+| `docker-compose.backend.yml` | Los 3 microservicios Spring Boot + el gateway |
+| `docker-compose.edge.yml` | Front (nginx) + túnel público de Cloudflare |
 
 Documentación de apoyo: [CONTRATO-API-KAFKA.md](CONTRATO-API-KAFKA.md), [RABBITMQ.md](RABBITMQ.md) y [GUIA-EVIDENCIAS-EP5.md](GUIA-EVIDENCIAS-EP5.md) (fotos, referencias `EV-xx` y rúbrica; también hay versión Word).
 
@@ -37,7 +82,7 @@ Documentación de apoyo: [CONTRATO-API-KAFKA.md](CONTRATO-API-KAFKA.md), [RABBIT
 - Docker con Docker Compose.
 - Maven no es necesario: se usa el wrapper `mvnw`. En Windows usa `.\mvnw.cmd` donde se vea `./mvnw`.
 
-## Cómo echarlo a andar
+## Cómo echarlo a andar (paso a paso, sin el script)
 
 Desde la raíz del proyecto, en este orden:
 

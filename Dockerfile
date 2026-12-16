@@ -23,7 +23,9 @@ COPY biblioteca-gateway/pom.xml biblioteca-gateway/
 COPY . .
 
 ARG SERVICE=biblioteca-api
-RUN mvn -B -ntp -pl ${SERVICE} -am -DskipTests package
+# La caché de ~/.m2 se conserva entre builds (BuildKit): las dependencias se
+# descargan una sola vez y los builds siguientes solo compilan.
+RUN --mount=type=cache,target=/root/.m2 mvn -B -ntp -pl ${SERVICE} -am -DskipTests package
 
 FROM eclipse-temurin:21-jre-jammy
 

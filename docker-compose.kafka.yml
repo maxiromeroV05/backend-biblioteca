@@ -44,6 +44,8 @@ x-zookeeper-env: &zookeeper-env
   # Formato: host:puerto_elección:puerto_quorum. El orden define el id (1,2,3),
   # que debe coincidir con ZOOKEEPER_SERVER_ID de cada nodo.
   ZOOKEEPER_SERVERS: zookeeper1:2888:3888;zookeeper2:2888:3888;zookeeper3:2888:3888
+  # Memoria acotada: la solución completa debe caber en un PC de 8 GB.
+  KAFKA_HEAP_OPTS: "-Xms64m -Xmx128m"
 
 x-kafka-comun: &kafka-comun
   image: confluentinc/cp-kafka:7.6.1
@@ -80,7 +82,8 @@ x-kafka-env: &kafka-env
   KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
   KAFKA_DELETE_TOPIC_ENABLE: "true"
   KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
-  KAFKA_HEAP_OPTS: "-Xms512m -Xmx512m"
+  # 320 MB por broker alcanza para el volumen de la demo (antes 512 MB).
+  KAFKA_HEAP_OPTS: "-Xms192m -Xmx320m"
 
 services:
   zookeeper1:

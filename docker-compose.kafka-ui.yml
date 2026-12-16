@@ -26,6 +26,7 @@ services:
       # Listeners INTERNOS de los brokers (los contenedores se ven por nombre dentro de la red).
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka1:29092,kafka2:29092,kafka3:29092
       DYNAMIC_CONFIG_ENABLED: "true"
+      JAVA_OPTS: "-Xms64m -Xmx256m"
     networks:
       - kafka-net
 
