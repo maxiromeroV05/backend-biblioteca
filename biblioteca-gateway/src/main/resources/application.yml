@@ -1,0 +1,33 @@
+# biblioteca-gateway: API Manager propio (único punto de entrada del frontend).
+server:
+  port: ${GATEWAY_PORT:8090}
+
+spring:
+  application:
+    name: biblioteca-gateway
+
+app:
+  security:
+    # Mismo IDaaS que el backend: Firebase Authentication (el proyecto es el tenant).
+    firebase-project-id: ${FIREBASE_PROJECT_ID:configura-firebase-project-id}
+    issuer-uri: ${JWT_ISSUER_URI:https://securetoken.google.com/${app.security.firebase-project-id}}
+    audience: ${JWT_AUDIENCE:${app.security.firebase-project-id}}
+    jwk-set-uri: ${JWT_JWK_SET_URI:https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com}
+    cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
+    roles:
+      admin: ${ROLES_ADMIN:}
+      trabajador: ${ROLES_TRABAJADOR:}
+
+gateway:
+  # Destinos por prefijo (el más largo gana): /api/kafka/** -> admin Kafka,
+  # /api/rabbit/** -> admin Rabbit, resto de /api/** -> API principal.
+  routes:
+    api: ${GATEWAY_ROUTE_API:http://localhost:8080}
+    kafka-admin: ${GATEWAY_ROUTE_KAFKA:http://localhost:8081}
+    rabbit-admin: ${GATEWAY_ROUTE_RABBIT:http://localhost:8082}
+  rate-limit-per-minute: ${GATEWAY_RATE_LIMIT_PER_MINUTE:300}
+  timeout-seconds: ${GATEWAY_TIMEOUT_SECONDS:30}
+
+logging:
+  level:
+    com.biblioteca.gateway: INFO

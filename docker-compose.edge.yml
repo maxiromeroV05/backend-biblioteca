@@ -1,0 +1,47 @@
+# =====================================================================
+# Borde de la solución: frontend Angular (nginx) + Cloudflare Tunnel.
+#
+#   docker compose -f docker-compose.edge.yml up -d --build
+#   docker logs -f biblioteca-tunnel     # muestra la URL pública https://<algo>.trycloudflare.com
+#
+# - nginx sirve el build de Angular y reenvía /api/** y /gateway/** al API
+#   Manager (biblioteca-gateway). Front y API comparten origen: sin CORS extra.
+# - cloudflared publica ese origen con HTTPS en Internet sin abrir puertos
+#   ni tener IP pública (sirve igual en una EC2 o en un PC).
+# - La URL de trycloudflare cambia en cada arranque: agrégala en Firebase
+#   console > Authentication > Settings > Authorized domains para el login
+#   con Google (el login con email y clave no lo necesita).
+#
+# Requiere levantar antes docker-compose.backend.yml (crea la red biblioteca-edge-net).
+# =====================================================================
+name: biblioteca-edge
+
+services:
+  biblioteca-front:
+    container_name: biblioteca-front
+    image: biblioteca-front:local
+    build:
+      # Ruta al repo del frontend (front_proyecto_cloud). Ajustable en .env.
+      context: ${FRONT_PATH:-../front_proyecto_cloud-main}
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${FRONT_PORT:-8088}:80"
+    networks:
+      - edge-net
+
+  biblioteca-tunnel:
+    container_name: biblioteca-tunnel
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    # Quick tunnel: no requiere cuenta ni credenciales en el repositorio.
+    command: tunnel --no-autoupdate --url http://biblioteca-front:80
+    depends_on:
+      - biblioteca-front
+    networks:
+      - edge-net
+
+networks:
+  edge-net:
+    name: biblioteca-edge-net
+    external: true

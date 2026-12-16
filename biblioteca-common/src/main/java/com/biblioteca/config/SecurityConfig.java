@@ -19,7 +19,11 @@ import org.springframework.security.oauth2.jwt.JwtClaimValidator;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
-import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.core.convert.converter.Converter;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
@@ -44,6 +48,13 @@ public class SecurityConfig {
 
     @Value("${app.security.cors-allowed-origins:http://localhost:4200}")
     private String[] corsAllowedOrigins;
+
+    // Emails separados por coma (ver .env.example). El resto de usuarios autenticados es INVITADO.
+    @Value("${app.security.roles.admin:}")
+    private String rolesAdmin;
+
+    @Value("${app.security.roles.trabajador:}")
+    private String rolesTrabajador;
 
     @Bean
     SecurityFilterChain securityFilterChain(
@@ -74,15 +85,24 @@ public class SecurityConfig {
                         .requestMatchers("/api/public/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         // Catálogo de consulta pública: se puede explorar sin iniciar sesión.
-                        // Solo lectura; crear/editar/borrar sigue exigiendo JWT.
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/api/libros/**",
                                 "/api/autores/**",
                                 "/api/categorias/**"
                         ).permitAll()
-                        // Todo lo demás (préstamos, notificaciones, usuarios, admin, auditoría) exige JWT válido.
-                        .requestMatchers("/api/**").authenticated()
+                        // ---- Autorización por rol (ADMIN > TRABAJADOR > INVITADO). El orden importa:
+                        // gana la primera regla que coincide. Las mismas reglas aplica el gateway.
+                        .requestMatchers("/api/auditoria/**").hasRole(RolesUsuario.ADMIN)
+                        .requestMatchers(HttpMethod.DELETE, "/api/**").hasRole(RolesUsuario.ADMIN)
+                        .requestMatchers(HttpMethod.POST, "/api/kafka/publish*", "/api/rabbit/publish*")
+                                .hasRole(RolesUsuario.TRABAJADOR)
+                        .requestMatchers(HttpMethod.GET, "/api/kafka/**", "/api/rabbit/**", "/api/usuarios/**")
+                                .hasRole(RolesUsuario.TRABAJADOR)
+                        .requestMatchers("/api/kafka/**", "/api/rabbit/**", "/api/usuarios/**")
+                                .hasRole(RolesUsuario.ADMIN)
+                        .requestMatchers(HttpMethod.GET, "/api/**").hasRole(RolesUsuario.INVITADO)
+                        .requestMatchers("/api/**").hasRole(RolesUsuario.TRABAJADOR)
                         .anyRequest().authenticated()
                 )
                 .headers(headers -> headers
@@ -156,9 +176,19 @@ public class SecurityConfig {
         return decoder;
     }
 
-    private JwtAuthenticationConverter jwtAuthenticationConverter() {
-        JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-        converter.setPrincipalClaimName("preferred_username");
-        return converter;
+    /**
+     * El nombre del usuario autenticado (auditoría, Kafka) es el email del token de Firebase;
+     * si el proveedor no entrega email se usa el "sub" (UID). Los roles salen del email.
+     */
+    private Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter() {
+        RolesUsuario roles = new RolesUsuario(rolesAdmin, rolesTrabajador);
+        return jwt -> {
+            String email = jwt.getClaimAsString("email");
+            String nombre = (email != null && !email.isBlank()) ? email : jwt.getSubject();
+            List<GrantedAuthority> autoridades = roles.rolesEfectivos(email).stream()
+                    .map(rol -> (GrantedAuthority) new SimpleGrantedAuthority("ROLE_" + rol))
+                    .toList();
+            return new JwtAuthenticationToken(jwt, autoridades, nombre);
+        };
     }
 }

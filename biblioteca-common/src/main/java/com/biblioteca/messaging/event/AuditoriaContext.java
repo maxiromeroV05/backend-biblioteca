@@ -9,7 +9,7 @@ import java.util.UUID;
 /**
  * Datos de auditoría que se incorporan al DTO cuando se publica un evento.
  *
- * <p>El usuario se toma del JWT (preferred_username) si hay una petición HTTP;
+ * <p>El usuario se toma del JWT (email del token de Firebase) si hay una petición HTTP;
  * en publicaciones internas queda {@code null}. El correlationId se lee del MDC
  * (si el front o un filtro lo pone) y, si no hay, se genera uno nuevo para que
  * cada evento se pueda seguir de extremo a extremo.</p>

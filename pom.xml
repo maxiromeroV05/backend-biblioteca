@@ -19,7 +19,8 @@
     <description>Backend del sistema de biblioteca: varios microservicios Spring Boot</description>
 
     <!--
-      Cuatro módulos = cuatro aplicaciones desplegables independientes:
+      Cinco módulos (cuatro aplicaciones desplegables + código compartido):
+        biblioteca-gateway        API Manager: entrada única, valida JWT, enruta (8090)
         biblioteca-api            API REST + dominio + productores/consumidores (8080)
         biblioteca-admin-kafka    administración de Kafka (8081)
         biblioteca-admin-rabbit   administración de RabbitMQ (8082)
@@ -30,6 +31,7 @@
         <module>biblioteca-api</module>
         <module>biblioteca-admin-kafka</module>
         <module>biblioteca-admin-rabbit</module>
+        <module>biblioteca-gateway</module>
     </modules>
 
     <properties>

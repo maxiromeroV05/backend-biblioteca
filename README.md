@@ -1,6 +1,6 @@
 # Backend Biblioteca
 
-Backend académico de una biblioteca hecho con **varios microservicios Spring Boot**. Expone una API REST, guarda datos en PostgreSQL cloud (o H2 en local), valida JWT de Microsoft Entra ID y publica eventos en **RabbitMQ** y **Kafka**. El frontend Angular se entrega en otro repositorio.
+Backend académico de una biblioteca hecho con **varios microservicios Spring Boot**. Expone una API REST, guarda datos en PostgreSQL cloud (o H2 en local), valida JWT de **Firebase Authentication** (IDaaS), expone todo a través de un **API Manager propio** (`biblioteca-gateway`, puerto 8090) y publica eventos en **RabbitMQ** y **Kafka**. El frontend Angular se entrega en otro repositorio.
 
 ## Qué hay en el proyecto
 
@@ -65,11 +65,13 @@ URLs:
 
 | Servicio | URL |
 |---|---|
+| API Manager (gateway) | http://localhost:8090 (`/gateway/health`, `/gateway/info`) |
+| Frontend (nginx) | http://localhost:8088 |
 | API principal | http://localhost:8080 |
 | Admin Kafka | http://localhost:8081 |
 | Admin Rabbit | http://localhost:8082 |
 | Kafka-UI | http://localhost:8085 |
-| RabbitMQ panel | http://localhost:15672 (`biblioteca` / `biblioteca123`) |
+| RabbitMQ panel | http://localhost:15672 (credenciales de `.env`) |
 
 Logs y apagado:
 
@@ -135,7 +137,7 @@ No subir contraseñas, tokens ni secrets al repositorio.
 | 8081 | `/api/kafka/metrics` | Métricas con polling |
 | 8082 | `/api/rabbit/**` | Colas, exchanges, bindings y publicación |
 
-Todas exigen `Authorization: Bearer <token>` de Entra, salvo `/api/public/**` y el perfil `dev`.
+Todas exigen `Authorization: Bearer <token>` de Firebase (validado primero en el gateway), salvo `/api/public/**` y el perfil `dev`.
 
 | Tópico | Uso | Particiones / réplicas | Grupo |
 |---|---|---:|---|

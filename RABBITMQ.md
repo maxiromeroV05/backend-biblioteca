@@ -3,13 +3,13 @@
 ## Levantar el clúster (2 nodos)
 
 ```bash
-cp .env.example .env          # opcional: cambia usuario/clave
+cp .env.example .env          # obligatorio: define usuario, clave y cookie
 docker compose up -d
 docker exec rabbit1 rabbitmqctl cluster_status    # deben aparecer rabbit@rabbit1 y rabbit@rabbit2
 ```
 
 Panel web: http://localhost:15672 (nodo 1) y http://localhost:15673 (nodo 2).
-Usuario por defecto: `biblioteca` / `biblioteca123` (no se usa guest/guest).
+Usuario y clave: los definidos en `.env` (`RABBITMQ_USER` / `RABBITMQ_PASSWORD`). No se usa guest/guest.
 
 Opcional, para que las colas sobrevivan si cae un nodo (mirroring clásico):
 

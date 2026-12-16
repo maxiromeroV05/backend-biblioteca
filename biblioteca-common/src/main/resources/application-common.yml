@@ -33,7 +33,7 @@ spring:
   rabbitmq:
     addresses: ${RABBITMQ_ADDRESSES:localhost:5672,localhost:5673}
     username: ${RABBITMQ_USER:biblioteca}
-    password: ${RABBITMQ_PASSWORD:biblioteca123}
+    password: ${RABBITMQ_PASSWORD:}   # sin valor por defecto: se define en .env / entorno
     virtual-host: /
     listener:
       simple:
@@ -85,11 +85,18 @@ logging:
 # Propiedades propias de la aplicación
 # =====================================================================
 app:
-  # Microsoft Entra ID / JWT
+  # IDaaS: Firebase Authentication. El proyecto Firebase cumple el rol de tenant y
+  # el ID token que emite (JWT firmado RS256) se valida aquí y en el gateway.
+  # FIREBASE_PROJECT_ID no es secreto: es el identificador público del proyecto.
   security:
-    issuer-uri: https://sts.windows.net/a94e2d64-6e37-4765-8ceb-bfe6bc09932b/
-    audience: api://a328191c-fd63-40fc-8994-b9260a828929
-    jwk-set-uri: https://login.microsoftonline.com/a94e2d64-6e37-4765-8ceb-bfe6bc09932b/discovery/v2.0/keys
+    firebase-project-id: ${FIREBASE_PROJECT_ID:configura-firebase-project-id}
+    issuer-uri: ${JWT_ISSUER_URI:https://securetoken.google.com/${app.security.firebase-project-id}}
+    audience: ${JWT_AUDIENCE:${app.security.firebase-project-id}}
+    jwk-set-uri: ${JWT_JWK_SET_URI:https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com}
+    # Roles por email (separados por coma). Cualquier otro usuario autenticado es INVITADO.
+    roles:
+      admin: ${ROLES_ADMIN:}
+      trabajador: ${ROLES_TRABAJADOR:}
     # Orígenes permitidos por CORS (separados por coma).
     cors-allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200}
 

@@ -1,4 +1,4 @@
-# Dockerfile único para los tres microservicios ejecutables.
+# Dockerfile único para los cuatro microservicios ejecutables (incluido el gateway).
 # El módulo se elige con el argumento SERVICE (ver docker-compose.backend.yml):
 #   docker build --build-arg SERVICE=biblioteca-api -t biblioteca-api .
 #
@@ -17,6 +17,7 @@ COPY biblioteca-common/pom.xml biblioteca-common/
 COPY biblioteca-api/pom.xml biblioteca-api/
 COPY biblioteca-admin-kafka/pom.xml biblioteca-admin-kafka/
 COPY biblioteca-admin-rabbit/pom.xml biblioteca-admin-rabbit/
+COPY biblioteca-gateway/pom.xml biblioteca-gateway/
 
 # Ahora sí entra el código (target/ y .env quedan fuera por .dockerignore).
 COPY . .
@@ -30,6 +31,6 @@ ARG SERVICE=biblioteca-api
 COPY --from=build /workspace/${SERVICE}/target/${SERVICE}-0.0.1-SNAPSHOT.jar /app/app.jar
 
 WORKDIR /app
-EXPOSE 8080 8081 8082
+EXPOSE 8080 8081 8082 8090
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

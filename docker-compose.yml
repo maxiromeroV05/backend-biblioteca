@@ -6,7 +6,8 @@
 #
 # Panel web:  http://localhost:15672 (nodo 1)  y  http://localhost:15673 (nodo 2)
 # AMQP:       localhost:5672 (nodo 1)  y  localhost:5673 (nodo 2)
-# Usuario/clave: variables RABBITMQ_USER / RABBITMQ_PASSWORD (ver .env.example).
+# Usuario/clave y cookie: variables RABBITMQ_USER / RABBITMQ_PASSWORD /
+# RABBITMQ_ERLANG_COOKIE en .env (obligatorias, sin valor por defecto; ver .env.example).
 #
 # NOTA: no se usa guest/guest porque RabbitMQ solo lo permite desde localhost
 # dentro del contenedor; desde el host (o la nube) hay que usar otro usuario.
@@ -18,9 +19,9 @@ x-rabbit-comun: &rabbit-comun
   restart: unless-stopped
   environment: &rabbit-env
     # Todos los nodos de un clúster deben compartir la misma cookie de Erlang.
-    RABBITMQ_ERLANG_COOKIE: ${RABBITMQ_ERLANG_COOKIE:-BIBLIOTECA_CLUSTER_COOKIE}
+    RABBITMQ_ERLANG_COOKIE: ${RABBITMQ_ERLANG_COOKIE:?Define RABBITMQ_ERLANG_COOKIE en .env (ver .env.example)}
     RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-biblioteca}
-    RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-biblioteca123}
+    RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Define RABBITMQ_PASSWORD en .env (ver .env.example)}
   healthcheck:
     test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
     interval: 15s
