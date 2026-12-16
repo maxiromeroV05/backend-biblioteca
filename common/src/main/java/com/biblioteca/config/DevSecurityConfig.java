@@ -17,7 +17,7 @@ import org.springframework.security.web.SecurityFilterChain;
  *     .\mvnw spring-boot:run "-Dspring-boot.run.profiles=dev"
  *
  * Deja pasar todas las peticiones sin JWT, para poder probar la API y la
- * mensajería sin una cuenta de Entra ID. Sin ese perfil (el valor por defecto)
+ * mensajería sin una cuenta de Firebase. Sin ese perfil (el valor por defecto)
  * esta clase NO se carga y rige SecurityConfig, que exige JWT en todo /api/**.
  */
 @Configuration

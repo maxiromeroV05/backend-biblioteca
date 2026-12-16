@@ -1,201 +1,143 @@
-# Backend Biblioteca
+# Biblioteca — Backend
 
-Backend académico de una biblioteca hecho con **varios microservicios Spring Boot**. Expone una API REST, guarda datos en PostgreSQL cloud (o H2 en local), valida JWT de **Firebase Authentication** (IDaaS), expone todo a través de un **API Manager propio** (`biblioteca-gateway`, puerto 8090) y publica eventos en **RabbitMQ** y **Kafka**. El frontend Angular se entrega en otro repositorio.
+Backend de un sistema de biblioteca construido con **microservicios Spring Boot**. Gestiona libros, autores, lectores y préstamos. Publica eventos en **RabbitMQ** y **Kafka**, y protege todo con **Firebase Authentication** a través de un **API Manager** propio.
 
-## Inicio rápido (para quien clona el proyecto)
+Proyecto de la asignatura DSY1107 Desarrollo Cloud Native I (Duoc UC). El frontend Angular está en [front_proyecto_cloud](https://github.com/Francisco-dev-code/front_proyecto_cloud).
 
-Requisitos: **Docker Desktop** abierto (con al menos 5 GB de memoria; ver abajo) y **Git**. No hace falta Java, Maven ni Node: todo se compila dentro de Docker.
+## Arquitectura
 
-```powershell
-# 1. Clonar los dos repos en la MISMA carpeta
-git clone https://github.com/maxiromeroV05/backend-biblioteca
-git clone https://github.com/Francisco-dev-code/front_proyecto_cloud
-
-# 2. Levantar todo (la primera vez tarda 15-30 min: descarga imágenes y compila)
-cd backend-biblioteca
-Set-ExecutionPolicy -Scope Process Bypass      # solo si PowerShell bloquea scripts
-.\levantar-todo.ps1                            # Linux/macOS: ./levantar-todo.sh
+```text
+Navegador
+   │  https://….trycloudflare.com  (Cloudflare Tunnel)
+   ▼
+nginx (frontend Angular) ── /api ──► biblioteca-gateway :8090   ← valida el JWT de Firebase y el rol
+                                        ├─ /api/kafka/**   ──► biblioteca-admin-kafka  :8081
+                                        ├─ /api/rabbit/**  ──► biblioteca-admin-rabbit :8082
+                                        └─ /api/**         ──► biblioteca-api          :8080
+                                                                  │
+                                         RabbitMQ (2 nodos) ◄─────┤
+                                         Kafka (3 brokers + 3 ZooKeeper) ◄──┘
 ```
 
-El script detecta el front, crea `.env` con claves aleatorias si no existe, compila las imágenes **de a una** y levanta todo en orden. Al final muestra:
+- **Firebase Authentication** es el proveedor de identidad (IDaaS). El usuario inicia sesión con Google (OAuth 2.0 / OpenID Connect) o con email y contraseña, y recibe un JWT.
+- **biblioteca-gateway** es el único punto de entrada. Rechaza con `401` las peticiones sin token válido y con `403` las que no tienen el rol suficiente. Además enruta cada petición al microservicio que corresponde y limita la cantidad de peticiones.
+- Cada microservicio **vuelve a validar el JWT** (defensa en profundidad).
 
-| Qué | Dónde |
+El detalle de las decisiones, los roles y cómo demostrar cada punto de la evaluación está en [docs/seguridad-y-gateway.md](docs/seguridad-y-gateway.md).
+
+## Puesta en marcha
+
+**Requisitos:** Docker Desktop y Git. No hace falta tener Java, Maven ni Node instalados: todo se compila dentro de Docker.
+
+```powershell
+# 1. Clonar los dos repositorios en la misma carpeta
+git clone https://github.com/maxiromeroV05/backend-biblioteca backend
+git clone https://github.com/Francisco-dev-code/front_proyecto_cloud frontend
+
+# 2. Levantar todo
+cd backend
+.\levantar-todo.ps1          # Linux / macOS: ./levantar-todo.sh
+```
+
+Si PowerShell no permite ejecutar el script, corre antes `Set-ExecutionPolicy -Scope Process Bypass`.
+
+La primera vez tarda entre 15 y 30 minutos, porque descarga imágenes y compila. Después tarda 1 a 2 minutos. El script:
+
+1. Encuentra la carpeta del frontend junto a esta.
+2. Crea el archivo `.env` con claves aleatorias si no existe. Ese archivo nunca se sube a Git.
+3. Compila las imágenes de a una, para no saturar equipos con poca memoria.
+4. Levanta todo en orden y muestra las direcciones locales:
+
+| Qué | Dirección |
 |---|---|
-| Aplicación | http://localhost:8088 y una URL pública `https://….trycloudflare.com` |
-| API Manager (gateway) | http://localhost:8090/gateway/health |
+| Aplicación | http://localhost:8088 |
+| URL pública | `docker logs biblioteca-tunnel 2>&1 \| findstr trycloudflare` (la última línea es la vigente; cambia cada vez que se reinicia el túnel) |
+| API Manager | http://localhost:8090/gateway/health |
 | Kafka UI | http://localhost:8085 |
 | RabbitMQ | http://localhost:15672 (usuario y clave en `.env`) |
 
-**Iniciar sesión:** la app usa el proyecto Firebase del equipo (`bliblioteca-cloud`).
-- *Crear cuenta* en la pantalla de acceso → queda como **Invitado** (solo consulta).
-- Para ver todo como **Administrador** o **Trabajador**, pide la clave de `admin@biblioteca.cl` o `trabajador@biblioteca.cl` al equipo (las claves no están en el repositorio).
-- El login con **Google** en la URL pública requiere agregar ese dominio en Firebase (Authentication > Configuración > Dominios autorizados). En `localhost` funciona sin hacer nada.
+Para detener todo sin perder datos: `.\detener-todo.ps1`.
 
-**Detener:** `.\detener-todo.ps1` (conserva los datos). **Volver a levantar:** `.\levantar-todo.ps1` (reutiliza lo compilado: 1-2 min).
+### Equipos con 8 GB de RAM
 
-**PC con 8 GB de RAM:** cada contenedor tiene la memoria acotada, pero Docker necesita ~5 GB. En Windows crea `%USERPROFILE%\.wslconfig` con:
+Cada contenedor tiene su memoria acotada, pero Docker necesita unos 5 GB. En Windows, crea el archivo `%USERPROFILE%\.wslconfig` con este contenido:
 
-```
+```ini
 [wsl2]
 memory=5GB
 swap=4GB
 ```
 
-y ejecuta `wsl --shutdown` antes de abrir Docker Desktop. Cierra otros programas pesados mientras compila.
+Luego ejecuta `wsl --shutdown`, vuelve a abrir Docker Desktop y cierra otros programas pesados mientras compila.
 
-Detalle de la arquitectura, roles y cómo demostrar cada punto: [FIREBASE-Y-GATEWAY.md](FIREBASE-Y-GATEWAY.md).
+## Usuarios y roles
 
-## Qué hay en el proyecto
+La aplicación usa el proyecto de Firebase del equipo (`bliblioteca-cloud`). El rol se asigna según el email, desde las variables `ROLES_ADMIN` y `ROLES_TRABAJADOR` del `.env`.
 
-| Módulo | Función | Puerto |
+| Rol | Quién | Puede |
+|---|---|---|
+| Invitado | Cualquier cuenta nueva ("Crear cuenta") | Ver el catálogo, los préstamos y las notificaciones |
+| Trabajador | `trabajador@biblioteca.cl` | Además: crear y editar libros y préstamos, ver lectores, colas y tópicos, publicar mensajes |
+| Administrador | `admin@biblioteca.cl` | Además: eliminar registros, administrar colas y tópicos, ver la auditoría |
+
+Sin iniciar sesión solo se puede ver el catálogo. Las claves de las cuentas de prueba no están en el repositorio: pídeselas al equipo.
+
+## Estructura del repositorio
+
+| Carpeta / archivo | Contenido |
+|---|---|
+| `gateway/` | API Manager: validación de JWT, roles, enrutamiento, CORS y límite de peticiones (8090) |
+| `api/` | API principal: catálogo, lectores, préstamos, notificaciones y auditoría; productores y consumidores de mensajería (8080) |
+| `admin-kafka/` | Administración de tópicos, consumer groups y métricas de Kafka (8081) |
+| `admin-rabbit/` | Administración de colas, exchanges y bindings de RabbitMQ (8082) |
+| `common/` | Código compartido: entidades, DTOs, seguridad y configuración |
+| `docker-compose.kafka.yml` | Kafka: 3 ZooKeeper y 3 brokers |
+| `docker-compose.yml` | RabbitMQ: clúster de 2 nodos |
+| `docker-compose.kafka-ui.yml` | Kafka UI |
+| `docker-compose.backend.yml` | Los 3 microservicios y el gateway |
+| `docker-compose.edge.yml` | Frontend (nginx) y túnel público de Cloudflare |
+| `docs/` | Documentación técnica (ver abajo) |
+
+## Mensajería
+
+**RabbitMQ:** 3 colas, cada una con su DLQ. Usa un exchange `direct` (tickets y documentos) y uno `topic` (notificaciones). Los mensajes inválidos terminan en la DLQ. Ver [docs/rabbitmq.md](docs/rabbitmq.md).
+
+**Kafka:**
+
+| Tópico | Uso | Particiones / réplicas |
 |---|---|---:|
-| `biblioteca-api` | API de libros, autores, usuarios, préstamos, notificaciones y auditoría; productores/consumidores de mensajería | 8080 |
-| `biblioteca-admin-kafka` | Administración de tópicos, consumer groups, publicación de prueba y métricas | 8081 |
-| `biblioteca-admin-rabbit` | Administración de colas, exchanges y bindings | 8082 |
-| `biblioteca-gateway` | API Manager: entrada única, valida el JWT de Firebase, roles, enrutamiento, límite de peticiones | 8090 |
-| `biblioteca-common` | Entidades, DTOs, seguridad JWT/CORS y configuración compartida | — |
+| `biblioteca.notificaciones` | Avisos al usuario | 3 / 3 |
+| `biblioteca.prestamos` | Eventos `PRESTAMO_CREADO` y `PRESTAMO_DEVUELTO` | 3 / 3 |
+| `*.DLT` | Mensajes que fallaron | 3 / 3 |
 
-Archivos de infraestructura:
+Los contratos de la API de Kafka están en [docs/api-kafka.md](docs/api-kafka.md).
 
-| Archivo | Levanta |
+## Configuración
+
+Todas las variables están documentadas en [`.env.example`](.env.example). Las más importantes:
+
+| Variable | Para qué sirve |
 |---|---|
-| `docker-compose.yml` | RabbitMQ: 2 nodos |
-| `docker-compose.kafka.yml` | Kafka: 3 ZooKeeper + 3 brokers |
-| `docker-compose.kafka-ui.yml` | Kafka-UI |
-| `docker-compose.backend.yml` | Los 3 microservicios Spring Boot + el gateway |
-| `docker-compose.edge.yml` | Front (nginx) + túnel público de Cloudflare |
+| `FIREBASE_PROJECT_ID` | Proyecto de Firebase cuyos tokens se aceptan (no es secreto) |
+| `ROLES_ADMIN`, `ROLES_TRABAJADOR` | Emails con rol de administrador o trabajador, separados por coma |
+| `RABBITMQ_USER`, `RABBITMQ_PASSWORD`, `RABBITMQ_ERLANG_COOKIE` | Credenciales del clúster de RabbitMQ |
+| `SPRING_PROFILES_ACTIVE=cloud` + `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Usar PostgreSQL en vez de H2 en memoria |
 
-Documentación de apoyo: [CONTRATO-API-KAFKA.md](CONTRATO-API-KAFKA.md), [RABBITMQ.md](RABBITMQ.md) y [GUIA-EVIDENCIAS-EP5.md](GUIA-EVIDENCIAS-EP5.md) (fotos, referencias `EV-xx` y rúbrica; también hay versión Word).
-
-## Qué hace
-
-- Gestiona el catálogo, usuarios y préstamos por REST.
-- Al crear o devolver un préstamo publica eventos en RabbitMQ y Kafka; si la mensajería falla, el préstamo igual queda registrado.
-- Publica notificaciones en `biblioteca.notificaciones` mediante `POST /api/notificaciones`.
-- Permite administrar tópicos, configuraciones y consumer groups de Kafka por API o por Kafka-UI.
-- Expone métricas de Kafka (offsets, lag, distribución, eventos/minuto y fallos) y auditoría filtrable por fecha, tipo, usuario y `correlationId`.
-- Registra los mensajes no entregados en `DLQ` (RabbitMQ) y `DLT` (Kafka).
-
-## Requisitos
-
-- Java 21.
-- Docker con Docker Compose.
-- Maven no es necesario: se usa el wrapper `mvnw`. En Windows usa `.\mvnw.cmd` donde se vea `./mvnw`.
-
-## Cómo echarlo a andar (paso a paso, sin el script)
-
-Desde la raíz del proyecto, en este orden:
-
-```bash
-# 1. Variables de entorno
-copy .env.example .env          # Windows
-# cp .env.example .env          # macOS / Linux
-
-# 2. Infraestructura
-docker compose -f docker-compose.yml up -d
-docker compose -f docker-compose.kafka.yml up -d
-docker compose -f docker-compose.kafka.yml ps       # esperar a que los 6 contenedores estén "healthy"
-docker compose -f docker-compose.kafka-ui.yml up -d
-
-# 3. Microservicios
-docker compose -f docker-compose.backend.yml up -d --build
-
-# 4. Comprobación
-curl http://localhost:8080/api/public/health        # {"status":"UP","service":"biblioteca-backend"}
-```
-
-Los clústeres deben arrancar antes que los microservicios porque `docker-compose.backend.yml` usa sus redes externas.
-
-URLs:
-
-| Servicio | URL |
-|---|---|
-| API Manager (gateway) | http://localhost:8090 (`/gateway/health`, `/gateway/info`) |
-| Frontend (nginx) | http://localhost:8088 |
-| API principal | http://localhost:8080 |
-| Admin Kafka | http://localhost:8081 |
-| Admin Rabbit | http://localhost:8082 |
-| Kafka-UI | http://localhost:8085 |
-| RabbitMQ panel | http://localhost:15672 (credenciales de `.env`) |
-
-Logs y apagado:
-
-```bash
-docker compose -f docker-compose.backend.yml logs -f biblioteca-api
-docker compose -f docker-compose.backend.yml down
-docker compose -f docker-compose.kafka-ui.yml down
-docker compose -f docker-compose.kafka.yml down
-docker compose down
-```
-
-Agregar `-v` a `down` borra también los datos de los volúmenes.
-
-## Ejecución sin contenedores de los microservicios
-
-La infraestructura sigue siendo necesaria para RabbitMQ/Kafka:
-
-```bash
-./mvnw clean verify
-./mvnw -pl biblioteca-api spring-boot:run
-./mvnw -pl biblioteca-admin-kafka spring-boot:run
-./mvnw -pl biblioteca-admin-rabbit spring-boot:run
-```
-
-Para probar sin JWT, solo en local:
-
-```bash
-./mvnw -pl biblioteca-api spring-boot:run -Dspring-boot.run.profiles=dev
-```
-
-Perfiles:
+Perfiles de Spring:
 
 | Perfil | Base de datos | Seguridad |
 |---|---|---|
-| Por defecto | H2 en memoria | JWT obligatorio |
-| `cloud` | PostgreSQL (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`) | JWT obligatorio |
-| `dev` | H2 en memoria | Sin autenticación |
+| Por defecto | H2 en memoria, con un catálogo de ejemplo de 15 libros | JWT obligatorio |
+| `cloud` | PostgreSQL | JWT obligatorio |
+| `dev` | H2 en memoria | Sin autenticación (solo para pruebas locales) |
 
-## Configuración mínima
+## Desarrollo y pruebas
 
-Todas las variables están documentadas en `.env.example`. Las principales son:
-
-| Variable | Uso |
-|---|---|
-| `SPRING_PROFILES_ACTIVE=cloud` | Activa PostgreSQL cloud; sin ella se usa H2 |
-| `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` | Conexión a PostgreSQL |
-| `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | Credenciales de RabbitMQ |
-| `KAFKA_BOOTSTRAP_SERVERS` | Brokers Kafka |
-| `CORS_ALLOWED_ORIGINS` | Por defecto `http://localhost:4200` |
-| `KAFKA_METRICS_POLLING_SECONDS` | Intervalo de `/api/kafka/metrics`, por defecto `5` |
-| `KAFKA_ENABLED=false` | Desactiva tópicos, consumo y publicación Kafka |
-
-No subir contraseñas, tokens ni secrets al repositorio.
-
-## API y tópicos relevantes
-
-| Servicio | Ruta | Función |
-|---|---|---|
-| 8080 | `/api/libros`, `/api/autores`, `/api/usuarios`, `/api/prestamos` | CRUD principal |
-| 8080 | `/api/notificaciones`, `/api/auditoria` | Notificaciones e historial filtrable |
-| 8081 | `/api/kafka/topics`, `/api/kafka/consumer-groups` | Administración Kafka |
-| 8081 | `/api/kafka/publish-evento`, `/api/kafka/publish-invalid` | Publicación de prueba y fallo controlado |
-| 8081 | `/api/kafka/metrics` | Métricas con polling |
-| 8082 | `/api/rabbit/**` | Colas, exchanges, bindings y publicación |
-
-Todas exigen `Authorization: Bearer <token>` de Firebase (validado primero en el gateway), salvo `/api/public/**` y el perfil `dev`.
-
-| Tópico | Uso | Particiones / réplicas | Grupo |
-|---|---|---:|---|
-| `biblioteca.notificaciones` | Avisos al usuario | 3 / 3 | `biblioteca-notificaciones` |
-| `biblioteca.prestamos` | `PRESTAMO_CREADO` y `PRESTAMO_DEVUELTO` | 3 / 3 | `biblioteca-prestamos` |
-| `*.DLT` | Mensajes fallidos | 3 / 3 | `biblioteca-dlt` |
-
-Retención: 7 días en tópicos de negocio y 24 horas en DLT.
-
-## Pruebas
+Con la infraestructura levantada (Kafka y RabbitMQ), cada microservicio se puede ejecutar fuera de Docker:
 
 ```bash
-./mvnw clean verify
+./mvnw -pl api spring-boot:run                   # Windows: .\mvnw.cmd
+./mvnw clean verify                              # pruebas: H2 y Kafka embebido, no requiere Docker
 ```
 
-Ejecuta 54 pruebas con H2 y un broker Kafka embebido; no necesita Docker ni base de datos externa.
+Las pruebas cubren la seguridad por rol, los controladores, la mensajería y las reglas de enrutamiento del gateway.

@@ -27,7 +27,7 @@ try {
 if (-not $dockerOk) { throw "Docker no responde. Abre Docker Desktop y espera a que diga 'Engine running'." }
 
 # --- 1. Repo del front -------------------------------------------------------
-$front = @("..\front_proyecto_cloud", "..\front_proyecto_cloud-main") |
+$front = @("..\frontend", "..\front_proyecto_cloud", "..\front_proyecto_cloud-main") |
     Where-Object { Test-Path (Join-Path $_ "package.json") } | Select-Object -First 1
 if (-not $front) {
     throw "No encontré el front. Clónalo junto a este repo: git clone https://github.com/Francisco-dev-code/front_proyecto_cloud"
@@ -67,26 +67,14 @@ Docker-Compose @("-f", "docker-compose.backend.yml", "up", "-d", "--no-build")
 Paso "Front + túnel público"
 Docker-Compose @("-f", "docker-compose.edge.yml", "up", "-d", "--no-build")
 
-# --- 5. URLs ---------------------------------------------------------------------
-$ErrorActionPreference = "Continue"   # cloudflared escribe en stderr
-Paso "Esperando la URL pública del túnel"
-$url = $null
-for ($i = 0; $i -lt 20 -and -not $url; $i++) {
-    Start-Sleep -Seconds 3
-    $url = docker logs biblioteca-tunnel 2>&1 | ForEach-Object { "$_" } |
-        Select-String -Pattern "https://[a-z0-9-]+\.trycloudflare\.com" |
-        ForEach-Object { $_.Matches[0].Value } | Select-Object -Last 1
-}
-
+# --- 5. Direcciones -----------------------------------------------------------
 Write-Host ""
-Write-Host "Listo. Los microservicios tardan ~1-2 min más en responder." -ForegroundColor Green
+Write-Host "Listo. Los microservicios tardan 1 a 2 minutos más en responder." -ForegroundColor Green
 Write-Host "  Front local   http://localhost:8088"
 Write-Host "  Gateway       http://localhost:8090/gateway/health"
 Write-Host "  Kafka UI      http://localhost:8085"
 Write-Host "  RabbitMQ      http://localhost:15672 (usuario y clave en .env)"
-if ($url) {
-    Write-Host "  URL pública   $url" -ForegroundColor Yellow
-    Write-Host "  (para el login con Google, agrega '$($url -replace 'https://','')' en Firebase > Authentication > Configuración > Dominios autorizados)"
-} else {
-    Write-Host "  URL pública: aún no disponible. Revisa con: docker logs biblioteca-tunnel 2>&1 | findstr trycloudflare"
-}
+Write-Host ""
+Write-Host "Recuerda: para ver la URL pública usa (la última línea es la vigente):" -ForegroundColor Yellow
+Write-Host '  docker logs biblioteca-tunnel 2>&1 | findstr trycloudflare'
+Write-Host "Agrega ese dominio (sin https://) en Firebase > Authentication > Configuración > Dominios autorizados."

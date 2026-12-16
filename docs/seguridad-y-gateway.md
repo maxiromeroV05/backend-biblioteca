@@ -68,21 +68,19 @@ La pauta no los exige, pero la solución distingue **qué** puede hacer cada usu
 3. En **Sign-in method**, habilita **Correo electrónico/contraseña** y **Google** (indica el correo de asistencia).
 4. En **Users → Agregar usuario**, crea `admin@biblioteca.cl`, `trabajador@biblioteca.cl` e `invitado@biblioteca.cl`.
 5. En **Configuración del proyecto (⚙) → General → Tus apps → Web (`</>`)**, registra la app y copia `apiKey`, `authDomain`, `projectId` y `appId`.
-6. Pega esos valores en `front_proyecto_cloud/src/environments/environment.ts` (bloque `firebase`). La configuración web de Firebase es pública y se puede versionar.
+6. Pega esos valores en `src/environments/environment.ts` del frontend (bloque `firebase`). La configuración web de Firebase es pública y se puede versionar.
 7. En el `.env` del backend agrega `FIREBASE_PROJECT_ID=<projectId>`, `ROLES_ADMIN=admin@biblioteca.cl` y `ROLES_TRABAJADOR=trabajador@biblioteca.cl`.
 8. Cuando el túnel entregue su URL, agrégala en **Authentication → Settings → Authorized domains** (sin `https://`). Solo la necesita el login con Google.
 
 ## 5. Levantar todo
 
 ```powershell
-# En la carpeta backend-biblioteca, con .env completo
+# En la carpeta del backend
 .\levantar-todo.ps1          # Windows
 ./levantar-todo.sh           # Linux / EC2
 ```
 
-Orden del script: Kafka → RabbitMQ → Kafka UI → microservicios + gateway → front + túnel. Al final muestra la URL pública.
-
-Si el repo del front no está en `../front_proyecto_cloud-main`, define `FRONT_PATH` en `.env`.
+El script detecta el frontend en la carpeta vecina (`frontend`, `front_proyecto_cloud` o `front_proyecto_cloud-main`) y crea `.env` si no existe. Primero compila las imágenes de a una y después levanta, en orden: Kafka → RabbitMQ → Kafka UI → microservicios + gateway → front + túnel. Para ver la URL pública: `docker logs biblioteca-tunnel 2>&1 | findstr trycloudflare` (la última línea es la vigente). Para detener todo: `.\detener-todo.ps1`.
 
 ## 6. Demostrar la validación JWT en el gateway
 

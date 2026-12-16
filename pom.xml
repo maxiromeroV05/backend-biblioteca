@@ -19,19 +19,19 @@
     <description>Backend del sistema de biblioteca: varios microservicios Spring Boot</description>
 
     <!--
-      Cinco módulos (cuatro aplicaciones desplegables + código compartido):
-        biblioteca-gateway        API Manager: entrada única, valida JWT, enruta (8090)
-        biblioteca-api            API REST + dominio + productores/consumidores (8080)
-        biblioteca-admin-kafka    administración de Kafka (8081)
-        biblioteca-admin-rabbit   administración de RabbitMQ (8082)
-        biblioteca-common         DTOs, entidades, excepciones y configuración compartida
+      Cada carpeta es un módulo Maven (el artifactId conserva el prefijo biblioteca-):
+        gateway        API Manager: entrada única, valida JWT y roles, enruta (8090)
+        api            API REST + dominio + productores/consumidores de mensajería (8080)
+        admin-kafka    administración de Kafka (8081)
+        admin-rabbit   administración de RabbitMQ (8082)
+        common         DTOs, entidades, excepciones y configuración compartida
     -->
     <modules>
-        <module>biblioteca-common</module>
-        <module>biblioteca-api</module>
-        <module>biblioteca-admin-kafka</module>
-        <module>biblioteca-admin-rabbit</module>
-        <module>biblioteca-gateway</module>
+        <module>common</module>
+        <module>api</module>
+        <module>admin-kafka</module>
+        <module>admin-rabbit</module>
+        <module>gateway</module>
     </modules>
 
     <properties>

@@ -20,7 +20,7 @@ docker exec rabbit1 rabbitmqctl set_policy ha-biblioteca "^(notificaciones|ticke
 ## Arrancar el backend
 
 ```bash
-./mvnw -pl biblioteca-api spring-boot:run
+./mvnw -pl api spring-boot:run
 ```
 
 Al arrancar, `biblioteca-api` crea en RabbitMQ la topología definida en `application-common.yml`:
@@ -32,7 +32,7 @@ Al arrancar, `biblioteca-api` crea en RabbitMQ la topología definida en `applic
 | `biblioteca.direct` | direct | `documento.generar` | `documentos.queue` | `documentos.dlq` |
 | `biblioteca.dlx` | direct | `*.dead` | (las 3 DLQ) | |
 
-Para cambiar cualquier nombre basta editar `app.rabbit` en `biblioteca-common/src/main/resources/application-common.yml`.
+Para cambiar cualquier nombre basta editar `app.rabbit` en `common/src/main/resources/application-common.yml`.
 
 ## Eventos de negocio
 

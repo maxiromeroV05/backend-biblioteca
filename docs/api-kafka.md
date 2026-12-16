@@ -12,7 +12,7 @@ auditoría, que está en `biblioteca-api` porque consulta la base de datos.
 | Admin Kafka | `http://localhost:8081` | **`/api/kafka/**`** |
 | Admin Rabbit | `http://localhost:8082` | `/api/rabbit/**` (sin cambios) |
 
-- **Autenticación:** `Authorization: Bearer <access_token>` de Microsoft Entra ID. Los tres microservicios validan el mismo `issuer`, `audience` y `jwk-set-uri`.
+- **Autenticación:** `Authorization: Bearer <ID token de Firebase>`. El gateway y los tres microservicios validan el mismo `issuer`, `audience` y `jwk-set-uri`. Los endpoints de administración exigen rol Trabajador (lectura y publicación) o Administrador (crear y borrar); ver [seguridad-y-gateway.md](seguridad-y-gateway.md).
 - **CORS:** origen permitido `http://localhost:4200`, métodos `GET, POST, PUT, PATCH, DELETE, OPTIONS`, headers `Authorization, Content-Type, Accept`.
 - `/api/public/**` es el único grupo público (healthcheck). `/api/**` exige JWT.
 - El usuario del JWT se toma del claim `preferred_username` y se guarda en el evento como `usuario`.
@@ -20,7 +20,7 @@ auditoría, que está en `biblioteca-api` porque consulta la base de datos.
 ## 2. Tópicos Kafka (Kafka UI)
 
 El backend crea los tópicos al arrancar (`KafkaTopicsConfig`) con estos valores,
-declarados en `biblioteca-common/src/main/resources/application-common.yml`:
+declarados en `common/src/main/resources/application-common.yml`:
 
 | Tópico | Particiones | Réplicas | `retention.ms` | `cleanup.policy` | Grupo consumidor |
 |---|---:|---:|---:|---|---|
@@ -357,7 +357,7 @@ Un `tipo` no válido devuelve `400` indicando los valores permitidos.
 
 - **`/api/rabbit/**` sigue igual**: colas, exchanges, bindings, `publish` y `publish-invalid` en `http://localhost:8082`.
 - **`/api/notificaciones` sigue igual**: `GET` lista `NotificacionResponse` y `POST` publica en Kafka en `http://localhost:8080`.
-- Los nuevos endpoints usan **el mismo JWT de Entra** y **el mismo CORS** `http://localhost:4200`.
+- Los nuevos endpoints usan **el mismo JWT de Firebase** y pasan por el gateway (`http://localhost:8090`).
 
 ## 9. Flujo de demostración extremo a extremo
 
@@ -373,7 +373,7 @@ Un `tipo` no válido devuelve `400` indicando los valores permitidos.
    En Kafka UI (`http://localhost:8085`) deben verse 3 brokers, los 4 tópicos con 3 particiones
    y 3 réplicas, y los consumer groups.
 
-2. **Obtener token Entra** con el mismo flujo de login del front y usarlo como `Bearer`.
+2. **Obtener un token de Firebase** (login del front o el comando de [seguridad-y-gateway.md](seguridad-y-gateway.md), sección 6) y usarlo como `Bearer`.
 
 3. **Ver tópicos y grupos**
 

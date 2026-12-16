@@ -21,8 +21,9 @@ services:
     container_name: biblioteca-front
     image: biblioteca-front:local
     build:
-      # Ruta al repo del frontend (front_proyecto_cloud). Ajustable en .env.
-      context: ${FRONT_PATH:-../front_proyecto_cloud-main}
+      # Ruta al repo del frontend. Los scripts levantar-todo la detectan solos;
+      # a mano: carpeta ../frontend o FRONT_PATH en .env.
+      context: ${FRONT_PATH:-../frontend}
       dockerfile: Dockerfile
     restart: unless-stopped
     ports:

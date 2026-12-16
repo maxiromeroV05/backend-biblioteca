@@ -7,7 +7,7 @@ cd "$(dirname "$0")"
 
 docker version >/dev/null 2>&1 || { echo "Docker no responde."; exit 1; }
 
-for d in ../front_proyecto_cloud ../front_proyecto_cloud-main; do
+for d in ../frontend ../front_proyecto_cloud ../front_proyecto_cloud-main; do
   if [ -f "$d/package.json" ]; then export FRONT_PATH="$d"; break; fi
 done
 [ -n "${FRONT_PATH:-}" ] || { echo "Clona el front junto a este repo: git clone https://github.com/Francisco-dev-code/front_proyecto_cloud"; exit 1; }
@@ -33,10 +33,5 @@ docker compose -f docker-compose.backend.yml up -d --no-build
 docker compose -f docker-compose.edge.yml up -d --no-build
 
 echo "Front local: http://localhost:8088 | Gateway: http://localhost:8090/gateway/health | Kafka UI: http://localhost:8085"
-url=""
-for i in $(seq 1 20); do
-  sleep 3
-  url=$(docker logs biblioteca-tunnel 2>&1 | grep -o 'https://[a-z0-9-]*\.trycloudflare\.com' | tail -1 || true)
-  [ -n "$url" ] && break
-done
-echo "URL pública: ${url:-aún no disponible (docker logs biblioteca-tunnel)}"
+echo "Recuerda: para ver la URL pública usa (la última línea es la vigente):"
+echo "  docker logs biblioteca-tunnel 2>&1 | grep trycloudflare"
