@@ -27,6 +27,8 @@ El detalle de las decisiones, los roles y cómo demostrar cada punto de la evalu
 
 ## Puesta en marcha
 
+¿Primera vez? Sigue la guía completa: **[docs/instalacion.md](docs/instalacion.md)** (instalar Docker y Git, memoria en PCs de 8 GB, problemas comunes).
+
 **Requisitos:** Docker Desktop y Git. No hace falta tener Java, Maven ni Node instalados: todo se compila dentro de Docker.
 
 ```powershell
